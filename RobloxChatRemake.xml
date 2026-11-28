@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="utf-8"?>
+<roblox version="4">
+	<Item class="Folder" referent="RBX0">
+		<Properties>
+			<string name="Name">RobloxChatRemake</string>
+		</Properties>
+		<Item class="Folder" referent="RBX1">
+			<Properties>
+				<string name="Name">ReplicatedFirst</string>
+			</Properties>
+			<Item class="LocalScript" referent="RBX2">
+				<Properties>
+					<string name="Name">Main</string>
+					<bool name="Disabled">false</bool>
+					<ProtectedString name="Source"><![CDATA[
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+pcall(function()
+	local cwc = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+	if cwc then
+		cwc:SetAttribute("CustomEnabled", true)
+	end
+end)
+
+local NAME_COLORS = {
+	Color3.fromRGB(253, 41, 67),
+	Color3.fromRGB(1, 162, 255),
+	Color3.fromRGB(1, 184, 80),
+	Color3.fromRGB(185, 130, 255),
+	Color3.fromRGB(255, 150, 50),
+	Color3.fromRGB(255, 215, 60),
+}
+
+local function computeNameColor(nameStr)
+	local val = 0
+	for i = 1, #nameStr do
+		local c = string.byte(nameStr, i)
+		if (i % 4) == 0 then
+			val = val - c
+		else
+			val = val + c
+		end
+	end
+	return NAME_COLORS[(math.abs(val) % #NAME_COLORS) + 1]
+end
+
+local function toHex(c)
+	local r = math.floor(c.R * 255 + 0.5)
+	local g = math.floor(c.G * 255 + 0.5)
+	local b = math.floor(c.B * 255 + 0.5)
+	return string.format("#%02X%02X%02X", r, g, b)
+end
+
+local function escapeRich(txt)
+	local s = string.gsub(tostring(txt), "&", "&amp;")
+	s = string.gsub(s, "<", "&lt;")
+	s = string.gsub(s, ">", "&gt;")
+	return s
+end
+
+local gui = playerGui:FindFirstChild("Experience")
+if not gui then
+	gui = Instance.new("ScreenGui")
+	gui.Name = "Experience"
+	gui.ResetOnSpawn = false
+	gui.Parent = playerGui
+end
+
+local window = gui:FindFirstChild("appLayout") or Instance.new("Frame")
+window.Name = "appLayout"
+window.Size = UDim2.new(0, 390, 0, 250)
+window.Position = UDim2.new(0, 14, 0, 14)
+window.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
+window.BackgroundTransparency = 0.35
+window.BorderSizePixel = 0
+window.ClipsDescendants = true
+window.Parent = gui
+
+if not window:FindFirstChildOfClass("UICorner") then
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = window
+end
+
+if not window:FindFirstChildOfClass("UIStroke") then
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(95, 105, 130)
+	stroke.Transparency = 0.5
+	stroke.Thickness = 1
+	stroke.Parent = window
+end
+
+local scroll = window:FindFirstChild("scrollingView") or Instance.new("ScrollingFrame")
+scroll.Name = "scrollingView"
+scroll.Size = UDim2.new(1, -16, 1, -54)
+scroll.Position = UDim2.new(0, 8, 0, 8)
+scroll.BackgroundTransparency = 1
+scroll.BorderSizePixel = 0
+scroll.ScrollBarThickness = 4
+scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scroll.Parent = window
+
+if not scroll:FindFirstChildOfClass("UIListLayout") then
+	local layout = Instance.new("UIListLayout")
+	layout.Name = "UIList"
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 4)
+	layout.Parent = scroll
+end
+
+local inputBar = window:FindFirstChild("inputBar") or Instance.new("Frame")
+inputBar.Name = "inputBar"
+inputBar.Size = UDim2.new(1, -16, 0, 34)
+inputBar.Position = UDim2.new(0, 8, 1, -42)
+inputBar.BackgroundColor3 = Color3.fromRGB(28, 31, 40)
+inputBar.BackgroundTransparency = 0.3
+inputBar.BorderSizePixel = 0
+inputBar.Parent = window
+
+if not inputBar:FindFirstChildOfClass("UICorner") then
+	local ic = Instance.new("UICorner")
+	ic.CornerRadius = UDim.new(0, 8)
+	ic.Parent = inputBar
+end
+
+local box = inputBar:FindFirstChildOfClass("TextBox") or Instance.new("TextBox")
+box.Name = "TextBox"
+box.Size = UDim2.new(1, -76, 1, 0)
+box.Position = UDim2.new(0, 10, 0, 0)
+box.BackgroundTransparency = 1
+box.ClearTextOnFocus = false
+box.Text = ""
+box.PlaceholderText = "Type here to chat or /help..."
+box.TextColor3 = Color3.fromRGB(245, 247, 255)
+box.TextSize = 14
+box.Font = Enum.Font.Gotham
+box.TextXAlignment = Enum.TextXAlignment.Left
+box.Parent = inputBar
+
+local sendBtn = inputBar:FindFirstChild("SendButton") or Instance.new("TextButton")
+sendBtn.Name = "SendButton"
+sendBtn.Size = UDim2.new(0, 62, 1, -6)
+sendBtn.Position = UDim2.new(1, -66, 0, 3)
+sendBtn.BackgroundColor3 = Color3.fromRGB(68, 118, 238)
+sendBtn.BackgroundTransparency = 0.25
+sendBtn.Text = "Send"
+sendBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+sendBtn.TextSize = 13
+sendBtn.Font = Enum.Font.GothamBold
+sendBtn.Parent = inputBar
+
+if not sendBtn:FindFirstChildOfClass("UICorner") then
+	local bc = Instance.new("UICorner")
+	bc.CornerRadius = UDim.new(0, 6)
+	bc.Parent = sendBtn
+end
+
+local order = 0
+local function addMsg(prefix, body, color3)
+	order = order + 1
+	local lbl = Instance.new("TextLabel")
+	lbl.Name = "TextMessage_" .. tostring(order)
+	lbl.LayoutOrder = order
+	lbl.Size = UDim2.new(1, -8, 0, 0)
+	lbl.AutomaticSize = Enum.AutomaticSize.Y
+	lbl.BackgroundTransparency = 1
+	lbl.RichText = true
+	lbl.TextWrapped = true
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.TextYAlignment = Enum.TextYAlignment.Top
+	lbl.Font = Enum.Font.Gotham
+	lbl.TextSize = 14
+	lbl.TextColor3 = color3 or Color3.fromRGB(235, 238, 245)
+	lbl.TextTransparency = 1
+	lbl.Text = (prefix or "") .. escapeRich(body)
+	lbl.Parent = scroll
+
+	TweenService:Create(lbl, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
+	scroll.CanvasPosition = Vector2.new(0, scroll.AbsoluteCanvasSize.Y)
+end
+
+local remotes = ReplicatedStorage:WaitForChild("ChatRemotes", 10)
+local chatEvent = remotes and remotes:FindFirstChild("SendMessage")
+
+local function sendNow()
+	local raw = box.Text
+	if raw == "" or string.match(raw, "^%s*$") then
+		return
+	end
+	if #raw > 200 then
+		raw = string.sub(raw, 1, 200)
+	end
+	box.Text = ""
+
+	if string.lower(raw) == "/clear" then
+		for _, c in ipairs(scroll:GetChildren()) do
+			if c:IsA("TextLabel") then
+				c:Destroy()
+			end
+		end
+		order = 0
+		addMsg('<font color="#da8541">System:</font> ', "Chat cleared.", Color3.fromRGB(212, 212, 212))
+		return
+	elseif string.lower(raw) == "/help" or string.lower(raw) == "/?" then
+		addMsg('<font color="#da8541">System:</font> ', "/clear | /help | /w [player] [msg] | /team [msg]", Color3.fromRGB(212, 212, 212))
+		return
+	end
+
+	local hex = toHex(computeNameColor(player.Name))
+	addMsg(string.format('<font color="%s">%s:</font> ', hex, escapeRich(player.DisplayName)), raw, Color3.fromRGB(240, 242, 248))
+
+	if chatEvent and chatEvent:IsA("RemoteEvent") then
+		pcall(function()
+			chatEvent:FireServer(raw)
+		end)
+	end
+end
+
+sendBtn.MouseButton1Click:Connect(sendNow)
+box.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		sendNow()
+	end
+end)
+
+if chatEvent and chatEvent:IsA("RemoteEvent") then
+	chatEvent.OnClientEvent:Connect(function(senderName, senderDisplay, msgText)
+		if senderName ~= player.Name then
+			local hex = toHex(computeNameColor(tostring(senderName)))
+			addMsg(string.format('<font color="%s">%s:</font> ', hex, escapeRich(senderDisplay)), tostring(msgText), Color3.fromRGB(235, 238, 245))
+		end
+	end)
+end
+
+addMsg('<font color="#da8541">RemoteCommandService:</font> ', "RobloxChatRemake loaded.", Color3.fromRGB(212, 212, 212))
+]]></ProtectedString>
+				</Properties>
+			</Item>
+		</Item>
+		<Item class="Folder" referent="RBX3">
+			<Properties>
+				<string name="Name">ReplicatedStorage</string>
+			</Properties>
+			<Item class="Folder" referent="RBX4">
+				<Properties>
+					<string name="Name">ChatRemotes</string>
+				</Properties>
+				<Item class="RemoteEvent" referent="RBX5">
+					<Properties>
+						<string name="Name">SendMessage</string>
+					</Properties>
+				</Item>
+				<Item class="RemoteFunction" referent="RBX6">
+					<Properties>
+						<string name="Name">giveclient</string>
+					</Properties>
+				</Item>
+			</Item>
+			<Item class="Folder" referent="RBX7">
+				<Properties>
+					<string name="Name">Modules</string>
+				</Properties>
+				<Item class="ModuleScript" referent="RBX8">
+					<Properties>
+						<string name="Name">EmojiList</string>
+						<ProtectedString name="Source"><![CDATA[
+return {
+	["smile"] = "😄",
+	["heart"] = "❤️",
+	["fire"] = "🔥",
+	["check"] = "✅",
+	["wave"] = "👋",
+}
+]]></ProtectedString>
+					</Properties>
+				</Item>
+			</Item>
+		</Item>
+		<Item class="Folder" referent="RBX9">
+			<Properties>
+				<string name="Name">ServerScriptService</string>
+			</Properties>
+			<Item class="Script" referent="RBX10">
+				<Properties>
+					<string name="Name">ExpChatRemakeHandler</string>
+					<bool name="Disabled">false</bool>
+					<ProtectedString name="Source"><![CDATA[
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local remotes = ReplicatedStorage:FindFirstChild("ChatRemotes") or Instance.new("Folder")
+remotes.Name = "ChatRemotes"
+remotes.Parent = ReplicatedStorage
+
+local sendEvent = remotes:FindFirstChild("SendMessage") or Instance.new("RemoteEvent")
+sendEvent.Name = "SendMessage"
+sendEvent.Parent = remotes
+
+local lastSent = {}
+
+Players.PlayerRemoving:Connect(function(plr)
+	lastSent[plr.UserId] = nil
+end)
+
+sendEvent.OnServerEvent:Connect(function(plr, msg)
+	if typeof(msg) ~= "string" then
+		return
+	end
+	if msg == "" or string.match(msg, "^%s*$") then
+		return
+	end
+	if #msg > 200 then
+		msg = string.sub(msg, 1, 200)
+	end
+
+	local now = os.clock()
+	if (now - (lastSent[plr.UserId] or 0)) < 0.7 then
+		return
+	end
+	lastSent[plr.UserId] = now
+
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= plr then
+			pcall(function()
+				sendEvent:FireClient(other, plr.Name, plr.DisplayName, msg)
+			end)
+		end
+	end
+end)
+]]></ProtectedString>
+				</Properties>
+			</Item>
+		</Item>
+	</Item>
+</roblox>
